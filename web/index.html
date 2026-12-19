@@ -89,15 +89,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:16px;line-
 
 <div class="modal" id="connectModal" role="dialog" aria-modal="true" aria-labelledby="connectTitle"><div class="sheet">
 <h2 id="connectTitle">Connect to your laptop</h2>
-<p>1. On the laptop, run <b>Install_Haven_Agent.bat</b> once (then <b>Start_Haven_Agent.bat</b>).<br>
-2. It shows a phone address and a pairing token.<br>
-3. Same Wi-Fi: paste the <b>http://192.168…:8765</b> address. From anywhere (this Vercel page):
-run <b>Start_Haven_Anywhere.bat</b> and paste its <b>https://….trycloudflare.com</b> address —
-browsers block an https page from calling a local http address.</p>
+<p><b>Same Wi-Fi (easy):</b> run <b>Start_Haven_Agent.bat</b> on the laptop, scan the QR code
+it shows with your phone camera — or open its phone address — then type the
+<b>6-digit pairing code</b> from the agent window. That's it.<br>
+<b>From anywhere:</b> run <b>Start_Haven_Anywhere.bat</b> and paste its
+<b>https://….trycloudflare.com</b> address below with the 6-digit code.</p>
 <label for="addr">Laptop address</label>
 <input id="addr" type="url" placeholder="http://192.168.1.20:8765" autocomplete="off">
-<label for="token">Pairing token</label>
-<input id="token" type="text" placeholder="Paste the token from the agent window" autocomplete="off">
+<label for="token">6-digit pairing code</label>
+<input id="token" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="e.g. 483 920" style="font-size:26px;letter-spacing:6px;text-align:center">
 <label for="quality">House quality (low-end phone? pick Essential)</label>
 <select id="quality"><option value="auto">Auto — balanced, recommended</option>
 <option value="essential">Essential — fastest, no particles</option>
@@ -138,7 +138,7 @@ async function api(path,opts={},timeout=8000){
   return data;
  }catch(e){
   if(e.name==="AbortError")throw new Error("Laptop did not answer — is Haven Agent running?");
-  if(e instanceof TypeError)throw new Error("Cannot reach the laptop. Same Wi-Fi? Agent running? On Vercel, use the https tunnel address.");
+  if(e instanceof TypeError)throw new Error("Cannot reach the laptop. Same Wi-Fi? Agent running? On the hosted page, use the https tunnel address from Start_Haven_Anywhere.bat.");
   throw e;
  }finally{clearTimeout(timer);}}
 async function act(type,extra={},confirmMsg=null){
@@ -364,7 +364,7 @@ $("#voiceBtn").addEventListener("click",()=>{
  rec.onresult=e=>{const text=e.results[0][0].transcript;$("#magic").value=text;smartGo(text);};
  rec.onerror=()=>toast("🎤 Could not hear that — try again");
  toast("🎤 Listening…");rec.start();});
-function openModal(){$("#addr").value=base;$("#token").value=token;$("#quality").value=quality;$("#connectModal").classList.add("open");}
+function openModal(){$("#addr").value=base||(sameOriginAgent?location.origin:"");$("#token").value=token;$("#quality").value=quality;$("#connectModal").classList.add("open");}
 function closeModal(){$("#connectModal").classList.remove("open");}
 $("#connectBtn").addEventListener("click",openModal);
 $("#closeModal").addEventListener("click",closeModal);
@@ -374,7 +374,8 @@ $("#disconnectBtn").addEventListener("click",()=>{base="";token="";store.set("ba
 $("#saveConnect").addEventListener("click",async()=>{
  base=cleanBase($("#addr").value);token=$("#token").value.trim();
  quality=$("#quality").value;store.set("quality",quality);
- if(!base||!token)return toast("Paste both the address and the token");
+ if(!base&&sameOriginAgent)base=location.origin;
+ if(!base||!token)return toast("Type the 6-digit code from the agent window");
  store.set("base",base);store.set("token",token);toast("Connecting…");
  try{await api("/api/state",{},6000);closeModal();toast("🏠 Welcome home — laptop connected");
   startPolling();setRoom(room);}
@@ -508,6 +509,10 @@ addEventListener("resize",()=>drawHouse(performance.now()));
 $("#roomChips").innerHTML=ROOMS.map(r=>`<button class="chip" data-room="${r.id}">${r.icon} ${r.name}</button>`).join("");
 $("#nightBtn").textContent=night?"☀️":"🌙";
 setRoom("chrome"); /* Chrome is Aatish's most-used room: start there */
+const scannedCode=new URLSearchParams(location.search).get("code");
+if(scannedCode&&sameOriginAgent){base=location.origin;token=scannedCode.replace(/\s/g,"");
+ store.set("base",base);store.set("token",token);
+ history.replaceState(null,"",location.pathname);toast("🏠 Pairing code received — connecting…");}
 if(base&&token)startPolling();
 else if(sameOriginAgent){base=location.origin;openModal();}
 else setStatus(false,"Tap Connect to pair your laptop");

@@ -44,7 +44,10 @@ def load_token() -> str:
     return token
 
 TOKEN = load_token()
-VERSION = "2.0"
+# Fresh 6-digit pairing code every start: type just this on the phone.
+# The long token still works for anywhere/tunnel use.
+PAIR_CODE = f"{secrets.randbelow(1000000):06d}"
+VERSION = "2.1"
 STARTED_AT = time.time()
 KEEP_AWAKE = {"on": False}
 AUTH_FAILURES = {}  # ip -> [count, first_seen]
@@ -605,7 +608,7 @@ class Handler(BaseHTTPRequestHandler):
         if count >= 20 and time.time() - first < 300:
             return False  # too many wrong tokens: cool down for 5 minutes
         given = self.headers.get("X-Haven-Token", "")
-        ok = secrets.compare_digest(given, TOKEN)
+        ok = secrets.compare_digest(given, TOKEN) or secrets.compare_digest(given, PAIR_CODE)
         if ok:
             AUTH_FAILURES.pop(ip, None)
         else:
@@ -638,7 +641,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True, "app": "Orbit Haven Agent",
                                     "version": VERSION, "delete_lock": True})
         if not self._authed():
-            return self._json(401, {"error": "Wrong pairing token"})
+            return self._json(401, {"error": "Wrong pairing code — check the 6 digits in the agent window"})
         try:
             if parsed.path == "/api/state":
                 return self._json(200, {
@@ -666,7 +669,7 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path != "/api/action":
             return self._json(404, {"error": "Not found"})
         if not self._authed():
-            return self._json(401, {"error": "Wrong pairing token"})
+            return self._json(401, {"error": "Wrong pairing code — check the 6 digits in the agent window"})
         try:
             length = min(int(self.headers.get("Content-Length") or 0), 40 * 1024 * 1024)
             body = json.loads(self.rfile.read(length) or b"{}")
@@ -689,11 +692,11 @@ def lan_ip():
 
 def maybe_start_tunnel():
     """Optional anywhere-access: a free Cloudflare quick tunnel gives an
-       https address the Vercel page is allowed to call from any network."""
+       https address the hosted page is allowed to call from any network."""
     exe = shutil.which("cloudflared")
     if not exe:
         print("  Anywhere access: install cloudflared, then re-run with --tunnel")
-        print("                   to get an https address for the Vercel page.")
+        print("                   to get an https address for the hosted page.")
         return
     proc = subprocess.Popen([exe, "tunnel", "--url", f"http://127.0.0.1:{PORT}"],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -708,9 +711,23 @@ def main():
     print("=" * 62)
     print("  ORBIT HAVEN AGENT v2 — your laptop is ready to be a house")
     print("=" * 62)
+    phone_url = f"http://{lan_ip()}:{PORT}"
     print(f"  On this laptop : http://127.0.0.1:{PORT}")
-    print(f"  On your phone  : http://{lan_ip()}:{PORT}   (same Wi-Fi)")
-    print(f"  Pairing token  : {TOKEN}")
+    print(f"  On your phone  : {phone_url}   (same Wi-Fi)")
+    print()
+    print("  ============================================")
+    print(f"    PAIRING CODE :  {PAIR_CODE[:3]} {PAIR_CODE[3:]}")
+    print("    Type just these 6 digits on your phone.")
+    print("  ============================================")
+    try:
+        import qrcode  # optional: scan instead of typing anything
+        qr = qrcode.QRCode(border=1)
+        qr.add_data(f"{phone_url}/?code={PAIR_CODE}")
+        print("  Or scan this QR with your phone camera:")
+        qr.print_ascii(invert=True)
+    except Exception:
+        pass
+    print(f"  Long token (anywhere use): {TOKEN}")
     print("  Delete lock    : ON — files can never be deleted from the phone")
     print("  Keep this window open. Press Ctrl+C to stop.")
     print("=" * 62, flush=True)

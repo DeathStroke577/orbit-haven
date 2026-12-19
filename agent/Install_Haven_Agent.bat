@@ -28,9 +28,9 @@ echo [1/3] Creating private environment...
 if not exist ".venv\Scripts\python.exe" %SYS_PY% -m venv .venv
 call ".venv\Scripts\activate.bat"
 
-echo [2/3] Installing Pillow for live screen view...
+echo [2/3] Installing Pillow (live screen) and qrcode (scan-to-pair)...
 python -m pip install --upgrade pip --quiet
-python -m pip install --upgrade Pillow --quiet
+python -m pip install --upgrade Pillow qrcode --quiet
 
 echo [3/3] Verifying agent...
 python -m py_compile haven_agent.py
@@ -43,7 +43,7 @@ if errorlevel 1 (
 echo.
 echo ============================================================
 echo   SUCCESS! Starting Haven Agent now...
-echo   Note the phone address and pairing token it shows.
+echo   Note the phone address and 6-digit pairing code it shows.
 echo   Windows may ask to allow Python on your private network:
 echo   click Allow, or your phone cannot reach the laptop.
 echo ============================================================
