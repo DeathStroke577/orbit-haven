@@ -1,0 +1,3 @@
+# Only the web app is deployed; the laptop agent stays off the public site
+agent/
+README.md

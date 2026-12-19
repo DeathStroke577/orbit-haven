@@ -1,0 +1,8 @@
+# Secrets and local runtime — never commit these
+agent/haven_token.txt
+agent/.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+.vercel

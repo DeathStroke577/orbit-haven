@@ -1,0 +1,1 @@
+{"headers":[{"headers":[{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"no-referrer"}],"source":"/(.*)"}],"rewrites":[{"destination":"/web/index.html","source":"/"},{"destination":"/web/manifest.json","source":"/manifest.json"},{"destination":"/web/sw.js","source":"/sw.js"}]}
